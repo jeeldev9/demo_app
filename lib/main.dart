@@ -1,8 +1,8 @@
 import 'dart:async';
-
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:demo_app/core/constants/app_theme.dart';
 import 'package:demo_app/core/di/app_bindings.dart';
+import 'package:demo_app/core/services/connectivity_service.dart';
+import 'package:demo_app/core/shared/screens/no_internet_screen.dart';
 import 'package:demo_app/core/utils/app_pages.dart';
 import 'package:demo_app/features/splash/presentation/splash_screen.dart';
 import 'package:flutter/material.dart';
@@ -13,35 +13,14 @@ import 'package:get_storage/get_storage.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await GetStorage.init();
+  await Get.putAsync(() => ConnectivityService().init());
+
+  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(const MyApp());
 }
 
-class MyApp extends StatefulWidget {
+class MyApp extends StatelessWidget {
   const MyApp({super.key});
-
-  @override
-  State<MyApp> createState() => _MyAppState();
-}
-
-class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
-  late StreamSubscription<List<ConnectivityResult>> _connectivitySubscription;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _connectivitySubscription = Connectivity().onConnectivityChanged.listen(
-      _updateConnectionStatus,
-    );
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-    _connectivitySubscription.cancel();
-    super.dispose();
-  }
 
   // This widget is the root of your application.
   @override
@@ -51,19 +30,18 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       initialBinding: AppBindings(),
       theme: AppTheme.lightTheme,
       getPages: AppPages.pages,
+      builder: (context, child) {
+        return Stack(
+          children: [
+            child!,
+            Obx(() {
+              final isOnline = Get.find<ConnectivityService>().isOnline.value;
+              return isOnline ? SizedBox.shrink() : NoInternetScreen();
+            }),
+          ],
+        );
+      },
       home: const SplashScreen(),
     );
-  }
-
-  void _updateConnectionStatus(List<ConnectivityResult> result) async {
-    if (result[0] == ConnectivityResult.none) {
-      if (Get.currentRoute != AppPages.noInternetScreen) {
-        Get.toNamed(AppPages.noInternetScreen);
-      }
-    } else {
-      if (Get.currentRoute == AppPages.noInternetScreen) {
-        Get.close(1);
-      }
-    }
   }
 }
